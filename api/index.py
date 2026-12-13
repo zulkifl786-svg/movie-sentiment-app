@@ -1,0 +1,21 @@
+from pathlib import Path
+import joblib
+from flask import Flask, request, jsonify
+from preprocessor import clean_text
+
+app = Flask(__name__)
+model = joblib.load(Path(__file__).parent / "model.joblib")
+
+
+
+def predict():
+    text = (request.get_json(silent=True) or {}).get("text", "").strip()
+    if not text:
+        return jsonify({"error": "Please enter a review"}), 400
+    cleaned = clean_text(text)
+    label = model.predict([cleaned])[0]
+    probs = dict(zip(model.classes_, model.predict_proba([cleaned])[0].round(3).tolist()))
+    return jsonify({"sentiment": label, "probabilities": probs})
+
+if __name__ == "__main__":
+    app.run(port=5000)
