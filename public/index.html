@@ -1,36 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Movie Review Sentiment</title>
-<style>
-body{font-family:Arial,sans-serif;max-width:600px;margin:40px auto;padding:0 16px}
-textarea{width:100%;height:140px;padding:10px;font-size:16px}
-button{margin-top:10px;padding:10px 20px;font-size:16px;cursor:pointer}
-#result{margin-top:20px;font-size:20px}
-</style>
-</head>
-<body>
-<h2>Movie Review Sentiment</h2>
-<textarea id="text" placeholder="Type a movie review..."></textarea>
-<button onclick="predict()">Predict</button>
-<div id="result"></div>
-<script>
 async function predict() {
-  const text = document.getElementById("text").value;
-  const out = document.getElementById("result");
-  const res = await fetch("/api/predict", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({text})
-  });
-  const data = await res.json();
-  if (data.error) { out.textContent = data.error; return; }
-  const p = Object.entries(data.probabilities)
-    .map(([k, v]) => k + ": " + (v * 100).toFixed(1) + "%").join(" | ");
-  out.innerHTML = "<b>" + data.sentiment + "</b><br><small>" + p + "</small>";
+const text = document.getElementById("text").value;
+const out = document.getElementById("result");
+out.textContent = "Loading...";
+try {
+const res = await fetch("/api/predict", {
+method: "POST",
+headers: {"Content-Type": "application/json"},
+body: JSON.stringify({text})
+});
+const raw = await res.text();
+let data;
+try { data = JSON.parse(raw); } catch { out.textContent = "Server error " + res.status + ": " + raw.slice(0, 200);
+return; }
+if (data.error) { out.textContent = data.error; return; }
+const p = Object.entries(data.probabilities)
+.map(([k, v]) => k + ": " + (v * 100).toFixed(1) + "%").join(" | ");
+out.innerHTML = "<b>" + data.sentiment + "</b><br><small>" + p + "</small>";
+} catch (e) {
+out.textContent = "Request failed: " + e.message;
 }
-</script>
-</body>
-</html>
+}
