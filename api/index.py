@@ -1,12 +1,14 @@
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
 import joblib
 from flask import Flask, request, jsonify
 from preprocessor import clean_text
 
 app = Flask(__name__)
 model = joblib.load(Path(__file__).parent / "model.joblib")
-
-
 
 def predict():
     text = (request.get_json(silent=True) or {}).get("text", "").strip()
