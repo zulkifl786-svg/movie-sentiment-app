@@ -15,7 +15,7 @@ model = joblib.load(Path(__file__).parent / "model.joblib")
 @app.route("/api/index", methods=["POST"])
 @app.route("/predict", methods=["POST"])
 def predict():
-    text = (request.get_json(silent=True) or {}).get("text", "").strip()
+   text = (request.get_json(silent=True) or {}).get("text", "").strip()[:3000]
     if not text:
         return jsonify({"error": "Please enter a review"}), 400
     cleaned = clean_text(text)
