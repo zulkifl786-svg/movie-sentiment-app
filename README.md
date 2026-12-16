@@ -80,6 +80,19 @@ The baseline always predicts Positive, so its Negative and Neutral scores are ze
 - Neutral and Negative are the weakest classes. Most errors fall into the neighbouring class.
 - It is a bag-of-words model, so sarcasm, tone and complex sentence structure are not understood.
 - It was trained on long TMDB reviews, so very short inputs often get low-confidence predictions. The app shows a warning when the top probability is below 45%.
+- Sarcasm and irony are misclassified, sometimes with high confidence.
+- Confidence scores are not a guarantee of correctness. The app only warns when the top probability is below 45%.
+- A pretrained transformer model (for example BERT) would be needed to handle sarcasm and subtle context, and is left as future work.
+
+## Known failure cases
+
+The model was also tested on hand-written reviews designed to be difficult. These are the failures found, shown with the model's output.
+
+| Review | Expected | Predicted | Negative / Neutral / Positive |
+|---|---|---|---|
+| Fantastic, I love paying to be bored. | Negative | Positive | 0.14 / 0.15 / 0.71 |
+
+**Why it fails:** the classifier is a bag-of-words model (TF-IDF with Logistic Regression). It sums the learned weight of each word, so strongly positive words such as "fantastic" and "love" outweigh a single negative word, and it cannot detect sarcasm or irony. The confidence score reflects how strongly the words point to a class, not whether the prediction is correct, so the model can be confidently wrong.
 
 ## Project structure
 
