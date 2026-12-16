@@ -4,39 +4,150 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Movie Review Sentiment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-body{font-family:Arial,sans-serif;max-width:600px;margin:40px auto;padding:0 16px}
-textarea{width:100%;height:140px;padding:10px;font-size:16px;box-sizing:border-box}
-button{margin-top:10px;padding:10px 20px;font-size:16px;cursor:pointer}
-#result{margin-top:20px;font-size:20px}
+:root{
+  --bg:#eef2f7;--panel:#ffffff;--ink:#14213d;--muted:#5b6b86;--line:#d5deea;
+  --pos:#1b9e6b;--neu:#d99a1c;--neg:#d6454f;--accent:#14213d;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1626;--panel:#16223a;--ink:#eaf0fb;--muted:#93a3c0;--line:#27375a;--accent:#eaf0fb}
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;display:flex;justify-content:center;padding:48px 16px}
+main{width:100%;max-width:640px}
+h1{font-size:clamp(2rem,6vw,3rem);font-weight:800;line-height:1.05;margin:0 0 10px;letter-spacing:-0.02em}
+.lead{color:var(--muted);margin:0 0 28px;font-size:1.05rem;max-width:46ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:14px;font:inherit;font-size:1rem;line-height:1.5;color:var(--ink);background:transparent}
+textarea:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+.count{color:var(--muted);font-size:.9rem}
+.go{background:var(--accent);color:var(--bg);border:0;border-radius:999px;padding:12px 28px;font:inherit;font-weight:600;font-size:1rem;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+.samples{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.samples span{color:var(--muted);font-size:.9rem;align-self:center;margin-right:2px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:.9rem;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+#result{margin-top:20px;display:none}
+#result.show{display:block}
+.verdict{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.verdict strong{font-size:2.4rem;font-weight:800;letter-spacing:-0.02em}
+.verdict small{color:var(--muted);font-size:1rem}
+.meter{display:flex;height:14px;border-radius:999px;overflow:hidden;margin:16px 0 14px;background:var(--line)}
+.meter div{height:100%;transition:width .6s ease}
+.legend{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.legend div{font-size:.95rem}
+.legend b{display:block;font-size:1.3rem}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.note{margin-top:14px;padding:10px 14px;border-radius:10px;background:var(--bg);color:var(--muted);font-size:.95rem}
+.error{color:var(--neg);font-weight:600}
+footer{margin-top:20px;color:var(--muted);font-size:.85rem}
+@media (prefers-reduced-motion:reduce){.meter div{transition:none}}
 </style>
 </head>
 <body>
-<h2>Movie Review Sentiment</h2>
-<textarea id="text" placeholder="Type a movie review..."></textarea>
-<button onclick="predict()">Predict</button>
-<div id="result"></div>
+<main>
+  <h1>How does this review feel?</h1>
+  <p class="lead">Paste a movie review and the model tells you if it reads as positive, neutral or negative.</p>
+
+  <section class="panel">
+    <textarea id="text" maxlength="3000" placeholder="Type or paste a movie review..." aria-label="Movie review"></textarea>
+    <div class="row">
+      <span class="count" id="count">0 / 3000</span>
+      <button class="go" id="go" type="button">Analyze review</button>
+    </div>
+    <div class="samples" id="samples">
+      <span>Try one:</span>
+      <button class="chip" type="button" data-t="Absolutely brilliant film. The acting was superb and the story kept me hooked until the very end.">Positive</button>
+      <button class="chip" type="button" data-t="It was okay. Some good moments but also some slow parts. Worth a watch if you have nothing else on.">Mixed</button>
+      <button class="chip" type="button" data-t="Terrible movie. The plot made no sense and the acting was awful.">Negative</button>
+    </div>
+
+    <div id="result" aria-live="polite">
+      <div class="verdict"><strong id="label"></strong><small id="top"></small></div>
+      <div class="meter" id="meter">
+        <div id="m-Negative" style="background:var(--neg);width:0"></div>
+        <div id="m-Neutral" style="background:var(--neu);width:0"></div>
+        <div id="m-Positive" style="background:var(--pos);width:0"></div>
+      </div>
+      <div class="legend">
+        <div><span class="dot" style="background:var(--neg)"></span>Negative<b id="p-Negative">0%</b></div>
+        <div><span class="dot" style="background:var(--neu)"></span>Neutral<b id="p-Neutral">0%</b></div>
+        <div><span class="dot" style="background:var(--pos)"></span>Positive<b id="p-Positive">0%</b></div>
+      </div>
+      <div class="note" id="note" hidden>The model is unsure about this one. The three scores are close, so treat the label as a guess.</div>
+    </div>
+  </section>
+
+  <footer>Scikit-learn pipeline: TF-IDF features and Logistic Regression, trained on TMDB reviews.</footer>
+</main>
+
 <script>
-async function predict() {
-  const text = document.getElementById("text").value;
-  const out = document.getElementById("result");
-  out.textContent = "Loading...";
+const $ = id => document.getElementById(id);
+const text = $("text"), go = $("go"), result = $("result");
+const colors = {Positive:"var(--pos)", Neutral:"var(--neu)", Negative:"var(--neg)"};
+
+text.addEventListener("input", () => { $("count").textContent = text.value.length + " / 3000"; });
+
+$("samples").addEventListener("click", e => {
+  const t = e.target.dataset.t;
+  if (!t) return;
+  text.value = t;
+  text.dispatchEvent(new Event("input"));
+  analyze();
+});
+
+go.addEventListener("click", analyze);
+text.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) analyze(); });
+
+function showError(msg){
+  result.classList.add("show");
+  $("label").innerHTML = '<span class="error">' + msg + '</span>';
+  $("label").style.color = "";
+  $("top").textContent = "";
+  $("note").hidden = true;
+  ["Negative","Neutral","Positive"].forEach(k => { $("m-"+k).style.width = "0"; $("p-"+k).textContent = "0%"; });
+}
+
+async function analyze(){
+  const review = text.value.trim();
+  if (!review) { showError("Write a review first."); return; }
+  go.disabled = true;
+  go.textContent = "Analyzing...";
   try {
     const res = await fetch("/api/predict", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text})
+      body: JSON.stringify({text: review})
     });
     const raw = await res.text();
     let data;
-    try { data = JSON.parse(raw); } catch { out.textContent = "Server error " + res.status + ": " + raw.slice(0, 200); return; }
-    if (data.error) { out.textContent = data.error; return; }
-    const p = Object.entries(data.probabilities)
-      .map(([k, v]) => k + ": " + (v * 100).toFixed(1) + "%").join(" | ");
-    out.innerHTML = "<b>" + data.sentiment + "</b><br><small>" + p + "</small>";
+    try { data = JSON.parse(raw); } catch { showError("Server error " + res.status + ". Try again in a moment."); return; }
+    if (data.error) { showError(data.error); return; }
+    render(data);
   } catch (e) {
-    out.textContent = "Request failed: " + e.message;
+    showError("Could not reach the server. Check your connection.");
+  } finally {
+    go.disabled = false;
+    go.textContent = "Analyze review";
   }
+}
+
+function render(data){
+  const probs = data.probabilities;
+  const best = Math.max(...Object.values(probs));
+  result.classList.add("show");
+  $("label").textContent = data.sentiment;
+  $("label").style.color = colors[data.sentiment];
+  $("top").textContent = (best * 100).toFixed(1) + "% confidence";
+  Object.entries(probs).forEach(([k, v]) => {
+    $("m-" + k).style.width = (v * 100) + "%";
+    $("p-" + k).textContent = (v * 100).toFixed(1) + "%";
+  });
+  $("note").hidden = best >= 0.45;
 }
 </script>
 </body>
