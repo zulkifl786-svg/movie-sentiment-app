@@ -19,13 +19,13 @@ Unrated reviews are excluded.
 ## Dataset
 
 - Source: TMDB reviews stored in a Supabase table
-- Size after cleaning: **2,108 reviews**
+- Size after cleaning: **3,621 reviews**
 
 | Class | Reviews |
 |---|---|
-| Positive | 1,202 |
-| Neutral | 499 |
-| Negative | 407 |
+| Positive | 2,100 |
+| Neutral | 881 |
+| Negative | 640 |
 
 Cleaning steps:
 - drop rows with a missing rating or review text
@@ -35,64 +35,65 @@ Cleaning steps:
 
 ## Method
 
-1. Stratified 80/20 train/test split (1,686 train, 422 test), so class proportions are preserved.
+1. Stratified 80/20 train/test split (2,896 train, 725 test), so class proportions are preserved.
 2. Pipeline: `TfidfVectorizer` followed by `LogisticRegression(class_weight="balanced")`. TF-IDF is fitted only on training data inside the pipeline, which prevents information leakage.
 3. `GridSearchCV` with 5-fold `StratifiedKFold`, scored by macro F1.
 4. Searched parameters: n-gram range, minimum document frequency, stop-word handling and regularization strength `C`.
 5. Compared against a majority-class baseline and evaluated once on the held-out test set.
 
-Best parameters: `C=1`, `min_df=2`, `ngram_range=(1, 1)`, `stop_words="english"`.
-Best cross-validated macro F1: **0.644**.
+Best parameters: `C=10`, `min_df=1`, `ngram_range=(1, 1)`, `stop_words=None`.
+Best cross-validated macro F1: **0.653**.
 
-## Results (held-out test set, 422 reviews)
+## Results (held-out test set, 725 reviews)
 
 | Metric | Majority baseline | Tuned model |
 |---|---|---|
-| Accuracy | 0.57 | **0.70** |
-| Macro precision | 0.19 | **0.65** |
-| Macro recall | 0.33 | **0.63** |
-| Macro F1 | 0.24 | **0.64** |
+| Accuracy | 0.58 | **0.72** |
+| Macro precision | 0.19 | **0.66** |
+| Macro recall | 0.33 | **0.65** |
+| Macro F1 | 0.24 | **0.66** |
 
 Per class (tuned model):
 
 | Class | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| Negative | 0.62 | 0.59 | 0.61 | 81 |
-| Neutral | 0.54 | 0.45 | 0.49 | 100 |
-| Positive | 0.78 | 0.85 | 0.81 | 241 |
+| Negative | 0.65 | 0.59 | 0.61 | 128 |
+| Neutral | 0.55 | 0.51 | 0.53 | 176 |
+| Positive | 0.80 | 0.85 | 0.82 | 421 |
 
 The baseline always predicts Positive, so its Negative and Neutral scores are zero. The confusion matrix is in `confusion_matrix.png`.
 
 ### Example predictions
 
+Output of `test_model.py` for hand-written reviews:
+
 | Review | Prediction | Negative / Neutral / Positive |
 |---|---|---|
-| This movie is not good at all. | Negative | 0.53 / 0.26 / 0.22 |
-| I did not enjoy it. | Negative | 0.36 / 0.31 / 0.33 |
-| It was not bad. | Positive | 0.33 / 0.33 / 0.34 |
-| Not great, not terrible. I would not watch it again, but I did not hate it. | Neutral | 0.29 / 0.41 / 0.30 |
-| Absolutely brilliant film. The acting was superb. | Positive | 0.43 / 0.13 / 0.44 |
-| Terrible movie. The plot made no sense and the acting was awful. | Negative | 0.83 / 0.12 / 0.05 |
+| This movie is not good at all. | | |
+| I did not enjoy it. | | |
+| It was not bad. | | |
+| Not great, not terrible. I would not watch it again, but I did not hate it. | | |
+| Absolutely brilliant film. The acting was superb. | | |
+| Terrible movie. The plot made no sense and the acting was awful. | | |
+
+## Known failure cases
+
+The model was also tested on hand-written reviews designed to be difficult.
+
+| Review | Expected | Predicted | Negative / Neutral / Positive |
+|---|---|---|---|
+| Fantastic, I love paying to be bored. | Negative | | |
+
+**Why it fails:** the classifier is a bag-of-words model (TF-IDF with Logistic Regression). It sums the learned weight of each word, so strongly positive words such as "fantastic" and "love" can outweigh a single negative word, and it cannot detect sarcasm or irony. The confidence score reflects how strongly the words point to a class, not whether the prediction is correct, so the model can be confidently wrong.
 
 ## Limitations
 
 - Ratings are only a proxy for sentiment, and labels near the cutoffs (4 vs 5, 6 vs 7) are noisy.
 - Neutral and Negative are the weakest classes. Most errors fall into the neighbouring class.
-- It is a bag-of-words model, so sarcasm, tone and complex sentence structure are not understood.
-- It was trained on long TMDB reviews, so very short inputs often get low-confidence predictions. The app shows a warning when the top probability is below 45%.
-- Sarcasm and irony are misclassified, sometimes with high confidence.
+- It is a bag-of-words model, so sarcasm, irony and complex sentence structure are not understood.
 - Confidence scores are not a guarantee of correctness. The app only warns when the top probability is below 45%.
+- It was trained on long TMDB reviews, so very short inputs often get low-confidence predictions.
 - A pretrained transformer model (for example BERT) would be needed to handle sarcasm and subtle context, and is left as future work.
-
-## Known failure cases
-
-The model was also tested on hand-written reviews designed to be difficult. These are the failures found, shown with the model's output.
-
-| Review | Expected | Predicted | Negative / Neutral / Positive |
-|---|---|---|---|
-| Fantastic, I love paying to be bored. | Negative | Positive | 0.14 / 0.15 / 0.71 |
-
-**Why it fails:** the classifier is a bag-of-words model (TF-IDF with Logistic Regression). It sums the learned weight of each word, so strongly positive words such as "fantastic" and "love" outweigh a single negative word, and it cannot detect sarcasm or irony. The confidence score reflects how strongly the words point to a class, not whether the prediction is correct, so the model can be confidently wrong.
 
 ## Project structure
 
